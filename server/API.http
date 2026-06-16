@@ -1,0 +1,189 @@
+### --------- AUTHENTICATION PART ---------
+
+### Login as User 1 (admin -> can also do the 2FA/TOTP step)
+### Success expected: 200 OK + { id, email, name, isAdmin, canDoTotp }
+POST http://localhost:3001/api/sessions HTTP/1.1
+Content-Type: application/json
+
+{ "username": "u1@p.it", "password": "pwd" }
+
+
+### LOGIN as User 3 (normal user, no TOTP)
+### Success expected: 200 OK + { id, email, name, isAdmin:false, canDoTotp:false }
+POST http://localhost:3001/api/sessions HTTP/1.1
+Content-Type: application/json
+
+{ "username": "u3@p.it", "password": "pwd" }
+
+
+### LOGIN with wrong email
+### Fail expected: 401 Unauthorized + { error: "Wrong username or password" }
+POST http://localhost:3001/api/sessions HTTP/1.1
+Content-Type: application/json
+
+{ "username": "wrong@p.it", "password": "pwd" }
+
+
+### LOGIN with wrong password
+### Fail expected: 401 Unauthorized + { error: "Wrong username or password" }
+POST http://localhost:3001/api/sessions HTTP/1.1
+Content-Type: application/json
+
+{ "username": "u4@p.it", "password": "pwd123" }
+
+
+### VERIFY TOTP 
+### NOTE1: only after an admin login
+### NOTE2: the code "123456" has to be replaced with real totp code when generated
+### Expected: 200 OK + { otp: "authorized" } if valid, 401 otherwise
+POST http://localhost:3001/api/login-totp HTTP/1.1
+Content-Type: application/json
+
+{ "code": "123456" }
+
+
+### GET current session info
+### Expected: 200 OK + { id, email, name, isAdmin, canDoTotp, isTotp } if logged in, 401 if not
+GET http://localhost:3001/api/sessions/current HTTP/1.1
+
+
+### LOGOUT
+### Expected: 200 OK
+DELETE http://localhost:3001/api/sessions/current HTTP/1.1
+
+
+
+
+### --------- SEATS PART ---------
+
+### GET all seats with their status
+### Expected: 200 OK + [{ id, row, seatNumber, category, status: "free" | "reserved" }]
+GET http://localhost:3001/api/seats HTTP/1.1
+
+
+
+
+### --------- RESERVATIONS PART --------- (authentication required)
+
+### GET my reservations
+### Expected: 200 OK + [{ id, userId, seats:[{id,row,seatNumber,category}] }]
+GET http://localhost:3001/api/reservations HTTP/1.1
+
+
+### GET all reservations (ADMIN + TOTP only)
+### NOTE: A normal user, or an admin who did NOT complete TOTP, gets 401.
+### Expected: 200 OK + [{ id, userId, userName, userEmail seats:[...] }]
+GET http://localhost:3001/api/reservations/all HTTP/1.1
+
+
+### CREATE reservation - MANUAL seat selection
+### Expected: 201 Created + { id: newReservationId }, or 401 if not logged
+POST http://localhost:3001/api/reservations HTTP/1.1
+Content-Type: application/json
+
+{ "seatIds": [33, 34, 35] }
+
+
+### CREATE reservation - AUTOMATIC normal assignment 
+### "COUNT" seats of SPECIFIED category --> server picks the seats (same row if possible).
+### Expected: 201 Created + { id: newReservationId }, or 422 if not enough free normal seats
+POST http://localhost:3001/api/reservations HTTP/1.1
+Content-Type: application/json
+
+{ "count": 3, "category": "normal" }
+
+
+### CREATE reservation - AUTOMATIC premium assignment
+### "COUNT" seats of SPECIFIED category --> server picks the seats (same row if possible).
+### Expected: 201 Created + { id: newReservationId }, or 422 if not enough free premium seats
+POST http://localhost:3001/api/reservations HTTP/1.1
+Content-Type: application/json
+
+{ "count": 2, "category": "premium" }
+
+
+### CREATE reservation - AUTOMATIC too many seats assignment
+### Fail expected: 422 Unprocessable Entity + { error: "Not enough normal seats available" }
+POST http://localhost:3001/api/reservations HTTP/1.1
+Content-Type: application/json
+
+{ "count": 999, "category": "normal" }
+
+
+### CREATE reservation - AUTOMATIC with invalid category
+### Fail expected: 422 Unprocessable Entity + { errors: [...] }
+POST http://localhost:3001/api/reservations HTTP/1.1
+Content-Type: application/json
+
+{ "count": 2, "category": "vip" }
+
+
+### CREATE reservation - some seats already taken
+### Seats A1 and A2 are reserved in initial data (User 1's reservation 1)
+### Expected: 409 Conflict + { error, conflictSeats: ["A1","A2"] }
+POST http://localhost:3001/api/reservations HTTP/1.1
+Content-Type: application/json
+
+{ "seatIds": [1, 2] }
+
+
+### CREATE reservation - non existing seat
+### Seat 9999 does not exist.
+### Expected: 422 Unprocessable Entity + { error: "One or more requested seats do not exist" }
+POST http://localhost:3001/api/reservations HTTP/1.1
+Content-Type: application/json
+
+{ "seatIds": [9999] }
+
+
+### UPDATE reservation (owner OR admin with TOTP)
+### Expected: 200 OK ; 403 if not authorized ; 404 if not found ; 409 on conflicts/waiting time
+PUT http://localhost:3001/api/reservations/3 HTTP/1.1
+Content-Type: application/json
+
+{ "seatIds": [25, 26, 27] }
+
+
+### UPDATE another user's reservation as NORMAL USER or ADMIN WITHOUT TOTP
+### Reservation 1 belongs to User 1. Logged as User 3, or admin without TOTP.
+### Expected: 403 Forbidden + { error: "Not authorized to modify this reservation" }
+PUT http://localhost:3001/api/reservations/1 HTTP/1.1
+Content-Type: application/json
+
+{ "seatIds": [50, 51] }
+
+
+### -------------------
+
+### UPDATE reservation - STEP 1: release some seats from reservation 3
+### Reservation 3 initially has F2,F3,F4,F5 (ids 50,51,52,53). We keep only 50,51 -> 52,53 are released now.
+### Expected: 200 OK
+PUT http://localhost:3001/api/reservations/3 HTTP/1.1
+Content-Type: application/json
+
+{ "seatIds": [50, 51] }
+
+
+### UPDATE reservation - STEP 2: try to re-add 52,53 within 40s
+### Fail expected: 409 Conflict + { error, waitingSeats: ["F4","F5"] }
+PUT http://localhost:3001/api/reservations/3 HTTP/1.1
+Content-Type: application/json
+
+{ "seatIds": [50, 51, 52, 53] }
+
+### -------------------
+
+
+### DELETE reservation (owner OR admin+TOTP)
+### Expected: 200 OK ; 403 if not authorized ; 404 if not found
+DELETE http://localhost:3001/api/reservations/3 HTTP/1.1
+
+
+### DELETE reservation owned by someone else as NORMAL USER or ADMIN WITHOUT TOTP
+### Expected: 403 Forbidden + { error: "Not authorized to delete this reservation" }
+DELETE http://localhost:3001/api/reservations/1 HTTP/1.1
+
+
+### DELETE non existing reservation
+### Expected: 404 Not Found + { error: "Reservation not found" }
+DELETE http://localhost:3001/api/reservations/9999 HTTP/1.1
