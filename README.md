@@ -14,61 +14,109 @@
 
 ## API Server
 
-### Seats
+* **GET `/api/seats`**: Get all the seats with their status (public).
+  - **Response body**: JSON array of seats, each with its status (`free` or `reserved`):
+    ```
+    [ { "id": 1, "row": "A", "seatNumber": 1, "category": "premium", "status": "reserved" },
+      { "id": 17, "row": "C", "seatNumber": 1, "category": "normal", "status": "free" }, ... ]
+    ```
+  - Codes: `200 OK`, `500 Internal Server Error`.
 
-GET `/api/seats` (public)
-  - request: no parameters, no body.
-  - response: array of `{id, row, seatNumber, category, status}`, where `status` is `free` or `reserved`.
-  - codes: 200 on success, 500 on database error.
 
-### Reservations
+* **GET `/api/reservations`**: Get the reservations owned by the logged-in user (the owner comes from the session).
+  - **Response body**: JSON array of the user's reservations, each with its seats:
+    ```
+    [ { "id": 1, "userId": 1,
+        "seats": [ { "id": 1, "row": "A", "seatNumber": 1, "category": "premium" },
+                   { "id": 2, "row": "A", "seatNumber": 2, "category": "premium" } ] }, ... ]
+    ```
+  - Codes: `200 OK`, `401 Unauthorized`, `500 Internal Server Error`.
 
-GET `/api/reservations` (authenticated)
-  - request: no parameters, no body (the owner is taken from the session).
-  - response: array of the user's reservations `{id, userId, seats: [ {id, row, seatNumber, category} ] }`.
-  - codes: 200 on success, 401 if not authenticated, 500 on database error.
 
-GET `/api/reservations/all` (admin + 2FA)
-  - request: no parameters, no body.
-  - response: array of every reservation `{id, userId, userName, userEmail, seats: [...]}`.
-  - codes: 200 on success, 401 if not authenticated or not an admin with 2FA, 500 on database error.
+* **GET `/api/reservations/all`**: Get every reservation in the system, with owner name and email (admin + 2FA only).
+  - **Response body**: JSON array of all reservations, each including the owner info:
+    ```
+    [ { "id": 3, "userId": 3, "userName": "User 3", "userEmail": "u3@p.it",
+        "seats": [ { "id": 50, "row": "F", "seatNumber": 2, "category": "normal" } ] }, ... ]
+    ```
+  - Codes: `200 OK`, `401 Unauthorized` (not authenticated or not an admin with 2FA), `500 Internal Server Error`.
 
-POST `/api/reservations` (authenticated)
-  - request: body `{seatIds: [int]}` (manual selection) or `{count: int, category: 'normal'|'premium'}` (automatic assignment).
-  - response: `{id}` of the new reservation. On failure `{error}` plus `conflictSeats` or `waitingSeats` when applicable.
-  - codes: 201 on success, 401 if not authenticated, 409 if some seats are already reserved or within the 40s waiting time, 422 on invalid input or non-existing/not-enough seats, 500 on database error.
 
-PUT `/api/reservations/:id` (owner or admin + 2FA)
-  - request: `:id` is the reservation id, body `{seatIds: [int]}` (the new full seat set).
-  - response: empty on success. On failure `{error}` plus `conflictSeats` or `waitingSeats` when applicable.
-  - codes: 200 on success, 401 if not authenticated, 403 if not the owner nor an admin with 2FA, 404 if the reservation does not exist, 409 on seat conflict or 40s waiting time, 422 on invalid input, 500 on database error.
+* **POST `/api/reservations`**: Create a new reservation for the logged-in user, either manual or automatic.
+  - **Request**: JSON object with either _seatIds_ (manual selection) or _count_ and _category_ (automatic assignment):
+    ```
+    { "seatIds": [ 33, 34, 35 ] }
+    ```
+    ```
+    { "count": 3, "category": "normal" }
+    ```
+  - **Response body**: JSON object with the new reservation _id_ on success, or an error description (with the conflicting/waiting seats when applicable):
+    ```
+    { "id": 9 }
+    ```
+    ```
+    { "error": "Some seats are already reserved by another user", "conflictSeats": [ "A1", "A2" ] }
+    ```
+  - Codes: `201 Created`, `401 Unauthorized`, `409 Conflict` (some seats are already reserved or within the 40s waiting time), `422 Unprocessable Entity` (invalid input, or non-existing/not-enough seats), `500 Internal Server Error`.
 
-DELETE `/api/reservations/:id` (owner or admin + 2FA)
-  - request: `:id` is the reservation id, no body.
-  - response: empty on success, `{error}` on failure.
-  - codes: 200 on success, 401 if not authenticated, 403 if not the owner nor an admin with 2FA, 404 if the reservation does not exist, 422 on invalid input, 500 on database error.
 
-### Sessions / Authentication
+* **PUT `/api/reservations/:id`**: Replace the whole seat set of an existing reservation (owner or admin + 2FA). `:id` is the reservation id.
+  - **Request**: JSON object with the new full _seatIds_ set:
+    ```
+    { "seatIds": [ 25, 26, 27 ] }
+    ```
+  - **Response body**: Empty on success, or an error description (with the conflicting/waiting seats when applicable):
+    ```
+    { "error": "Too early to re-reserve some seats (40s waiting time)", "waitingSeats": [ "F4", "F5" ] }
+    ```
+  - Codes: `200 OK`, `401 Unauthorized`, `403 Forbidden` (not the owner nor an admin with 2FA), `404 Not Found` (the reservation does not exist), `409 Conflict` (seat conflict or 40s waiting time), `422 Unprocessable Entity` (invalid input), `500 Internal Server Error`.
 
-POST `/api/sessions` (public)
-  - request: body `{username, password}`.
-  - response: `{id, email, name, isAdmin, canDoTotp, isTotp}` on success.
-  - codes: 200 on success, 401 on wrong username or password.
 
-GET `/api/sessions/current` (public)
-  - request: no parameters, no body (reads the current session).
-  - response: the current user `{id, email, name, isAdmin, canDoTotp, isTotp}`.
-  - codes: 200 if a session is active, 401 if not authenticated.
+* **DELETE `/api/reservations/:id`**: Delete a whole reservation (owner or admin + 2FA). `:id` is the reservation id. The released seats start their 40s waiting time.
+  - **Response body**: Empty on success, otherwise a JSON object with the error.
+  - Codes: `200 OK`, `401 Unauthorized`, `403 Forbidden` (not the owner nor an admin with 2FA), `404 Not Found` (the reservation does not exist), `422 Unprocessable Entity` (invalid input), `500 Internal Server Error`.
 
-DELETE `/api/sessions/current` (public)
-  - request: no parameters, no body (logout of the current session).
-  - response: empty.
-  - codes: 200 on success.
 
-POST `/api/login-totp` (authenticated)
-  - request: body `{code}` (the 6-digit TOTP code for the admin 2FA step).
-  - response: `{otp: 'authorized'}` on success.
-  - codes: 200 on success, 400 if the user has no TOTP secret, 401 on wrong/invalid code, 500 on database error.
+### Authentication APIs
+
+* **POST `/api/sessions`**: Authenticate and login the user.
+  - **Request**: JSON object with _username_ (equal to the email) and _password_:
+    ```
+    { "username": "u1@p.it", "password": "pwd" }
+    ```
+  - **Response body**: JSON object with the public user info on success, or an error description:
+    ```
+    { "id": 1, "email": "u1@p.it", "name": "User 1",
+      "isAdmin": 1, "canDoTotp": true, "isTotp": false }
+    ```
+  - Codes: `200 OK`, `401 Unauthorized` (wrong username or password).
+
+
+* **GET `/api/sessions/current`**: Get info on the logged-in user (reads the current session).
+  - **Response body**: JSON object with the same public user info as in login:
+    ```
+    { "id": 1, "email": "u1@p.it", "name": "User 1",
+      "isAdmin": 1, "canDoTotp": true, "isTotp": false }
+    ```
+  - Codes: `200 OK`, `401 Unauthorized` (not authenticated).
+
+
+* **DELETE `/api/sessions/current`**: Logout the current user.
+  - **Response body**: Empty.
+  - Codes: `200 OK`.
+
+
+* **POST `/api/login-totp`**: Perform the admin 2FA through TOTP.
+  - **Request**: JSON object with the 6-digit _code_:
+    ```
+    { "code": "123456" }
+    ```
+  - **Response body**: Fixed JSON object in case of success:
+    ```
+    { "otp": "authorized" }
+    ```
+  - Codes: `200 OK`, `400 Bad Request` (the user has no TOTP secret), `401 Unauthorized` (wrong/invalid code), `500 Internal Server Error`.
+  
 
 ## Database Tables
 
