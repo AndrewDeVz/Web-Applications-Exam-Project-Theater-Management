@@ -67,7 +67,7 @@ function Seat(props) {
               : { width: '46px' }
             }
       disabled={!clickable}
-      onClick={() => onToggle(seat)} //handleToggle passed as props onToggle by parent ReservationForm/EditReservationForm
+      onClick={() => onToggle(seat)} //handleToggle passed as props onToggle by parent ReservationForm/EditReservation
     >
       {seat.row}{seat.seatNumber}
     </Button>
@@ -93,8 +93,8 @@ function SeatRow(props) {
 //MAP COMPONENT
 //props are
 //   seats: the full seat list (with status)
-//   selectedIds: ids selected right now (green)
-//   mineIds: ids of the reservation being viewed/edited (blue)
+//   selectedIds: ids selected right now (blue)
+//   mineIds: ids of the reservation being viewed/edited (green)
 //   selectable: whether seats can be clicked
 //   onToggle: handleToggle(seat) when a seat is clicked
 function TheaterMap(props) {

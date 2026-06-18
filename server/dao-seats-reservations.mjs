@@ -83,9 +83,9 @@ const getAllReservations = () => {
 
         //single query joining reservations, their owner and their seats
         //NOTE: here is important to do the join with the owner because
-        //this function is used by the admin to see all reservations.
-        //Without that join the admin would see just the owner_id and 
-        //he has to search it into the DB --> very impractical in my opinion
+        //      this function is used by the admin to see all reservations.
+        //      Without that join the admin would see just the owner_id and 
+        //      he has to search it into the DB --> very impractical in my opinion
 
         const sql = `SELECT r.id AS reservationId, r.userId, u.name AS userName, u.email AS userEmail,
                         s.id AS seatId, s.row, s.seatNumber, s.category

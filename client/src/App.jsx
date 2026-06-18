@@ -52,7 +52,9 @@ function App() {
 
 
   //handle errors --> read the message from the server error, 
-  //show it, and after a while refresh the data from the server
+  //show it, and AFTER A WHILE refresh the data from the server
+  //USABILITY NOTE: setTimeout used to give time to the user
+  //                to read the errorMsg before refresh
   function handleError(err) {
     
     let errMsg = 'Unknown error'; //let because it will be reassigned

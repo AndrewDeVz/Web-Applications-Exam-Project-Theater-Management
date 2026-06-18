@@ -17,7 +17,7 @@ const buildUser = (row) => {
     };
 };
 
-//get a user by email and verify the password (using hases)
+//get a user by email and verify the password (using hashes)
 const getUser = (email, password) => {
     return new Promise((resolve, reject) => {
 
