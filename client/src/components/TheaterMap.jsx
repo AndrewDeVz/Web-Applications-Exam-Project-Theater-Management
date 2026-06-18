@@ -23,13 +23,13 @@ function seatVariant(seat, selectedIds, mineIds) {
   if (isMine && !isSelected) {
     return 'success';
   }
-  //free seat selected
-  if (isSelected) {
-    return 'info';
-  }
   //reserved seat (by anyone)
   if (seat.status === 'reserved') {
     return 'danger';
+  }
+  //free seat selected
+  if (isSelected) {
+    return 'info';
   }
   //free premium seat or free normal seat
   return seat.category === 'premium' ? 'warning' : 'light';

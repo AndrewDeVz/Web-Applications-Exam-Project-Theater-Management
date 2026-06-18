@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Row, Col, Button, Alert, Spinner } from 'react-bootstrap';
 import { Outlet, Link, useParams, Navigate } from 'react-router';
 
@@ -85,7 +86,16 @@ function MapLayout(props) {
 
 //my reservations page --> logged-in user sees his reservations
 function MyReservationsLayout(props) {
-  const { reservations, deleteReservation, disabled } = props;
+  const { reservations, refreshReservations, deleteReservation, disabled } = props;
+  
+  //USABILITY NOTE FOR MULTI-USERS: 
+  //refresh the data every time the user opens this page from navbar,
+  //so changes made in the meantime are updated 
+  //(example: an admin editing one of these reservations)
+  useEffect(() => {
+    refreshReservations();
+  }, []);
+  
   return (
     <ReservationList reservations={reservations} adminView={false}
       deleteReservation={deleteReservation} disabled={disabled} />
@@ -94,7 +104,16 @@ function MyReservationsLayout(props) {
 
 //admin view of all reservations
 function AllReservationsLayout(props) {
-  const { allReservations, deleteReservation, disabled } = props;
+  const { allReservations, refreshAllReservations, deleteReservation, disabled } = props;
+  
+  //USABILITY NOTE FOR MULTI-USERS: 
+  //refresh the data every time the admin opens this page from navbar,
+  //so changes made in the meantime are updated 
+  //(example: another user editing their reservations)
+  useEffect(() => {
+    refreshAllReservations();
+  }, []);
+  
   return (
     <ReservationList reservations={allReservations} adminView={true}
       deleteReservation={deleteReservation} disabled={disabled} />

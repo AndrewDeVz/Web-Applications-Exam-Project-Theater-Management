@@ -312,6 +312,7 @@ const cancelTotpLogin = async () => {
                                               ? <LoadingLayout />
                                               : (loggedIn
                                                   ? <MyReservationsLayout reservations={reservations}
+                                                      refreshReservations={refreshReservations}
                                                       deleteReservation={deleteReservation} disabled={disabled} />
                                                   : <Navigate replace to="/login" />)
                                             } 
@@ -323,6 +324,7 @@ const cancelTotpLogin = async () => {
                                                   ? <LoadingLayout />
                                                   : (loggedIn && loggedInTotp
                                                       ? <AllReservationsLayout allReservations={allReservations}
+                                                          refreshAllReservations={refreshAllReservations}
                                                           deleteReservation={deleteReservation} disabled={disabled} />
                                                       : <Navigate replace to="/reservations" />)
                                                 } 
